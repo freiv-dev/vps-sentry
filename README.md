@@ -1,0 +1,50 @@
+# vps-sentry (TunnelGuard)
+
+**TunnelGuard & self-healing VPS watchdog suite** — lightweight Bash + `systemd` monitoring for reverse tunnels (`frps`/`frpc` over QUIC), Nginx stream gateways, Cloudflare WARP (`wireproxy` + `tun2socks`) endpoint failover, disk usage, and Telegram alerts.
+
+---
+
+## Features
+
+- **Gateway Watchdog** (`ROLE=gateway`):
+  - Monitors `frps` and `nginx` (TCP 443) and restarts them automatically on failure.
+  - Tracks all expected local `127.0.0.1` tunnel ports (`expected_ports.list`, auto-captured on first run).
+  - Delivers Telegram alerts via a **SOCKS5 tunnel cascade** (with direct fallback) when Telegram API is blocked on the gateway host.
+  - Disk usage alerts (default `>= 90%`).
+- **Worker Watchdog** (`ROLE=worker`):
+  - **WARP Failover Watchdog**: checks `wireproxy` (`127.0.0.1:40000`) against Cloudflare trace and automatically rotates across 7 backup endpoints on outage.
+  - **FRP Tunnel Watchdog**: monitors `frpc.service` health and recent journal errors, restarting cleanly on disconnect.
+- **Journald size cap** (`SystemMaxUse=100M`) to keep small VPS disks clean.
+- **Zero dependencies**: pure Bash, `curl`, `systemd`, `ss`.
+
+---
+
+## Quick Start
+
+```bash
+git clone [https://github.com/freiv-dev/vps-sentry.git](https://github.com/freiv-dev/vps-sentry.git)
+cd vps-sentry
+chmod +x install.sh
+sudo ./install.sh
+```
+
+The interactive wizard lets you pick the server role (`gateway` or `worker`), saves your Telegram Bot Token and Chat ID into `/etc/vps-sentry/config.env`, installs the watchdogs to `/usr/local/sbin/`, and enables the `systemd` timers.
+
+---
+
+## Managing Timers
+
+```bash
+systemctl list-timers 'vps-sentry-*' --no-pager
+journalctl -t vps-sentry-gateway -n 20 --no-pager
+journalctl -t vps-sentry-warp -n 20 --no-pager
+```
+
+---
+
+## Custom Setup & Support
+
+Need a turnkey deployment of reverse FRP/QUIC tunnels, Nginx TCP/UDP stream routing, WARP/tun2socks policy routing, and multi-node monitoring? Feel free to open an issue or reach out.
+
+## License
+MIT
