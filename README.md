@@ -19,6 +19,15 @@
 
 ---
 
+## Prerequisites
+
+`vps-sentry` monitors and self-heals **existing** services — it does not install tunnels or proxies from scratch. Before running `install.sh`, make sure you already have:
+
+- **Gateway role (`gateway`):** `frps.service` and `nginx.service` (listening on TCP 443).
+- **Worker role (`worker`):** `frpc.service` and/or `wireproxy` (listening on `127.0.0.1:40000` with config at `/etc/wireguard/proxy.conf`).
+- Root access (`sudo`), `systemd`, `curl`, and `ss` (`iproute2`).
+
+
 ## Quick Start
 
 ```bash
