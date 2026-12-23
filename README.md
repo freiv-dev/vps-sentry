@@ -21,12 +21,13 @@
 
 ## Prerequisites
 
-`vps-sentry` monitors and self-heals **existing** services — it does not install tunnels or proxies from scratch. Before running `install.sh`, make sure you already have:
+`vps-sentry` monitors and self-heals **existing** services — it does **not** install tunnels or proxies from scratch. Before running `install.sh`, make sure you already have:
 
 - **Gateway role (`gateway`):** `frps.service` and `nginx.service` (listening on TCP 443).
 - **Worker role (`worker`):** `frpc.service` and/or `wireproxy` (listening on `127.0.0.1:40000` with config at `/etc/wireguard/proxy.conf`).
 - Root access (`sudo`), `systemd`, `curl`, and `ss` (`iproute2`).
 
+---
 
 ## Quick Start
 
@@ -51,9 +52,17 @@ journalctl -t vps-sentry-warp -n 20 --no-pager
 
 ---
 
-## Custom Setup & Support
+## Turnkey Setup & Consulting
 
-Need a turnkey deployment of reverse FRP/QUIC tunnels, Nginx TCP/UDP stream routing, WARP/tun2socks policy routing, and multi-node monitoring? Feel free to open an issue or reach out.
+Don't have the tunnels set up yet or want a production-ready multi-node stack deployed for you?
+
+I offer **turnkey setup and configuration** for small teams and independent admins, including:
+- Reverse **FRP / QUIC** tunnels (`frps` ↔ `frpc`) behind **Nginx stream** SNI routing (TCP + UDP)
+- **Cloudflare WARP** policy routing (`wireproxy` + `tun2socks` + `warp-on`/`off`/`status`)
+- Full **multi-node monitoring & Telegram alerting** (including SOCKS5 cascade for restricted networks)
+- Hardened `systemd` timers, journal limits, and SSL auto-renewal
+
+To request a setup or custom configuration, **open an issue** on GitHub with your use case.
 
 ## License
 MIT
