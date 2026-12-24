@@ -2,6 +2,8 @@
 
 [English](README.md) | **Русский**
 
+> **Ещё нет обратных FRP-туннелей?** Поднимите их за 2 минуты с помощью [**frp-easy**](https://github.com/freiv-dev/frp-easy/blob/main/README.ru.md).
+
 **TunnelGuard и набор самовосстанавливающихся сторожей для VPS** — лёгкий мониторинг на чистом Bash + `systemd` (без лишних зависимостей) для обратных туннелей (`frps`/`frpc` поверх QUIC), входных шлюзов Nginx stream, Cloudflare WARP (`wireproxy`, нативный `warp-cli` или `wgcf`), свободного места на диске и Telegram-алертов с **двойным контролем (изнутри + снаружи)**.
 
 ---

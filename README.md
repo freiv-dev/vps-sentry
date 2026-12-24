@@ -2,6 +2,8 @@
 
 **English** | [Русский](README.ru.md)
 
+> **Don't have reverse FRP tunnels yet?** Set them up in 2 minutes with [**frp-easy**](https://github.com/freiv-dev/frp-easy).
+
 
 **TunnelGuard & self-healing VPS watchdog suite** — lightweight, zero-dependency Bash + `systemd` monitoring for reverse tunnels (`frps`/`frpc` over QUIC), Nginx stream gateways, Cloudflare WARP (`wireproxy`, native `warp-cli`, or `wgcf`), disk usage, and Telegram alerts with **double control (inside-out + outside-in)**.
 
