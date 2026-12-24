@@ -113,3 +113,10 @@ journalctl -t vps-sentry-frpc -n 20 --no-pager
 
 ## Лицензия
 MIT
+
+## Поддержка
+
+Если эти скрипты сэкономили вам вечер на настройке, проект можно поддержать:
+
+* **TON / USDT (сеть TON):** `UQCSeJuuv2aB3n6MWZhC9USzPZbLnbyqAfcpXCulJegTFqCB`
+* **USDT (TRC20):** `TDdCBzxCBJFmnPZuTbLb5CJ3TVop6edtco`
