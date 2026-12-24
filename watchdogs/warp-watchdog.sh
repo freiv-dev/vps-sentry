@@ -6,19 +6,11 @@ CONFIG="/etc/vps-sentry/config.env"
 
 TG_TOKEN="${TG_TOKEN:-}"
 TG_CHAT_ID="${TG_CHAT_ID:-}"
-PROXY="${WARP_PROXY:-127.0.0.1:40000}"
-CONF="${WARP_CONF:-/etc/wireguard/proxy.conf}"
-HOST=$(hostname -s)
-
-ENDPOINTS=(
-  "engage.cloudflareclient.com:2408"
-  "162.159.192.1:2408"
-  "162.159.193.10:2408"
-  "162.159.195.5:500"
-  "188.114.97.3:500"
-  "188.114.96.3:854"
-  "188.114.98.224:894"
-)
+WARP_MODE="${WARP_MODE:-wireproxy}"
+WARP_PROXY="${WARP_PROXY:-127.0.0.1:40000}"
+WARP_CONF="${WARP_CONF:-/etc/wireguard/proxy.conf}"
+WGCF_CONF="${WGCF_CONF:-/etc/wireguard/wgcf.conf}"
+HOST="$(hostname -s)"
 
 send_alert() {
   local text="$1"
@@ -26,37 +18,77 @@ send_alert() {
   curl -s --max-time 10 -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
     -d "chat_id=${TG_CHAT_ID}" \
     -d "parse_mode=HTML" \
-    --data-urlencode "text=${text}" >/dev/null 2>&1
+    --data-urlencode "text=${text}" >/dev/null 2>&1 || true
 }
+
+# --- Mode 1: Native Cloudflare WARP (warp-svc / warp-cli) ---
+if [ "$WARP_MODE" = "warp-cli" ]; then
+  if warp-cli --accept-tos status 2>/dev/null | grep -q "Connected"; then
+    exit 0
+  fi
+  logger -t vps-sentry-warp "Native warp-cli disconnected, attempting reconnect..."
+  warp-cli --accept-tos disconnect >/dev/null 2>&1 || true
+  sleep 2
+  warp-cli --accept-tos connect >/dev/null 2>&1 || true
+  sleep 3
+  if warp-cli --accept-tos status 2>/dev/null | grep -q "Connected"; then
+    send_alert "🔄 <b>[${HOST}] Native WARP (warp-cli) reconnected</b>"
+  else
+    systemctl restart warp-svc.service 2>/dev/null || true
+    send_alert "🚨 <b>[${HOST}] Native WARP (warp-cli) failed!</b> Attempted warp-svc restart."
+  fi
+  exit 0
+fi
+
+# --- Mode 2: Native WireGuard (wgcf / wg-quick@wgcf) ---
+if [ "$WARP_MODE" = "wgcf" ]; then
+  if ip link show wgcf >/dev/null 2>&1; then
+    exit 0
+  fi
+  logger -t vps-sentry-warp "Interface wgcf missing, restarting wg-quick@wgcf..."
+  systemctl restart wg-quick@wgcf 2>/dev/null || true
+  sleep 3
+  if ip link show wgcf >/dev/null 2>&1; then
+    send_alert "🔄 <b>[${HOST}] WARP (wgcf) interface recovered</b>"
+  else
+    send_alert "🚨 <b>[${HOST}] WARP (wgcf) failed to come up!</b>"
+  fi
+  exit 0
+fi
+
+# --- Mode 3: wireproxy (SOCKS5) with 7-endpoint failover ---
+[ ! -f "$WARP_CONF" ] && exit 1
 
 check_warp() {
-  curl -s --max-time 5 --socks5-hostname "$PROXY" https://www.cloudflare.com/cdn-cgi/trace | grep -qE "warp=(on|plus)"
+  curl -s --max-time 8 --socks5-hostname "$WARP_PROXY" "https://www.cloudflare.com/cdn-cgi/trace" 2>/dev/null | grep -qE "warp=(on|plus)"
 }
 
-check_warp && exit 0
-sleep 3
-check_warp && exit 0
+if check_warp; then
+  exit 0
+fi
 
-[ ! -f "$CONF" ] && exit 1
-
-CURRENT_EP=$(grep -E '^Endpoint\s*=' "$CONF" | awk -F'=' '{print $2}' | tr -d ' ')
-logger -t vps-sentry-warp "WARP check failed on $PROXY (was $CURRENT_EP). Switching Endpoint..."
+ENDPOINTS=(
+  "162.159.192.1:2408"
+  "162.159.193.10:1701"
+  "162.159.195.1:4500"
+  "188.114.96.3:854"
+  "188.114.97.7:942"
+  "188.114.98.1:3138"
+  "188.114.99.5:4198"
+)
 
 for ep in "${ENDPOINTS[@]}"; do
-  [ "$ep" = "$CURRENT_EP" ] && continue
-  sed -i "s|^Endpoint\s*=.*|Endpoint = $ep|" "$CONF"
-  systemctl restart wireproxy
+  sed -i -E "s|^Endpoint\s*=.*|Endpoint = ${ep}|" "$WARP_CONF"
+  systemctl restart wireproxy 2>/dev/null || true
   sleep 4
   if check_warp; then
-    logger -t vps-sentry-warp "Switched WARP Endpoint to $ep"
-    send_alert "⚠️ <b>[${HOST}] WARP endpoint switched</b>
-Old: <code>${CURRENT_EP}</code>
-✅ New: <code>${ep}</code>"
+    logger -t vps-sentry-warp "WARP recovered on endpoint ${ep}"
+    send_alert "🔄 <b>[${HOST}] WARP (wireproxy) failover</b>
+Switched endpoint to <code>${ep}</code> and recovered."
     exit 0
   fi
 done
 
-logger -t vps-sentry-warp "ERROR: All WARP endpoints failed!"
-send_alert "🚨 <b>[${HOST}] CRITICAL: WARP failed!</b>
-All 7 Cloudflare endpoints are unreachable."
-exit 1
+logger -t vps-sentry-warp "CRITICAL: All WARP endpoints failed!"
+send_alert "🚨 <b>[${HOST}] WARP (wireproxy) down!</b>
+All 7 failover endpoints failed."
